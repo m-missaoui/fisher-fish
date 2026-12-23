@@ -1,23 +1,17 @@
 {
-  "name": "Fisher Fish — POS & Gestion",
-  "short_name": "Fisher Fish",
-  "description": "Application POS et gestion hors-ligne pour Fisher Fish (Poissonnerie et traiteur, Alger)",
+  "name": "FISHER FISH — POS & Gestion",
+  "short_name": "FISHER FISH",
+  "description": "Système de caisse et gestion hors-ligne pour FISHER FISH — Poissonnerie et traiteur, Alger.",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#09131f",
+  "background_color": "#07111e",
   "theme_color": "#0d1b2a",
   "icons": [
     {
-      "src": "./assets/logo.jpg",
-      "sizes": "192x192",
-      "type": "image/jpg",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "./assets/logo.jpg",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%230d1b2a'/%3E%3Ctext x='256' y='245' font-family='Georgia,serif' font-size='88' font-weight='bold' fill='%23ffffff' text-anchor='middle'%3EFISHER%3C/text%3E%3Ctext x='256' y='335' font-family='Georgia,serif' font-size='88' font-weight='bold' fill='%2338bdf8' text-anchor='middle'%3EFISH%3C/text%3E%3C/svg%3E",
       "sizes": "512x512",
-      "type": "image/jpg",
+      "type": "image/svg+xml",
       "purpose": "any maskable"
     }
   ]
