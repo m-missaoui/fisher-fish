@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0d1b2a" />
+  <title>Fisher Fish — POS & Gestion</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./assets/logo.png" type="image/png" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Barre latérale -->
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="./assets/logo.png" alt="Logo Fisher Fish" class="brand-logo" />
+        <div>
+          <h1>Fisher Fish</h1>
+          <span>Poissonnerie et traiteur</span>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-btn active" data-view="dashboard">Tableau de bord</button>
+        <button class="nav-btn" data-view="pos">Nouvelle vente</button>
+        <button class="nav-btn" data-view="stock">Stock du jour</button>
+        <button class="nav-btn" data-view="deliveries">Livraisons</button>
+        <button class="nav-btn" data-view="restaurants">Restaurants</button>
+        <button class="nav-btn" data-view="history">Historique des ventes</button>
+        <button class="nav-btn" data-view="expenses">Dépenses</button>
+        <button class="nav-btn" data-view="reports">Rapports journaliers</button>
+        <button class="nav-btn accent-btn" data-view="story">Créer une Story Instagram</button>
+        <button class="nav-btn" data-view="settings">Paramètres & Sauvegarde</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="offlineBadge" class="badge online">Prêt hors-ligne</div>
+        <small id="backupReminder">Sauvegarde : aucune</small>
+      </div>
+    </aside>
+
+    <!-- Contenu principal -->
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h2 id="viewTitle">Tableau de bord</h2>
+          <p id="todayDateLabel" class="muted"></p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn primary" onclick="App.navigate('pos')">+ Nouvelle vente</button>
+          <button class="btn" onclick="App.navigate('stock')">Stock du jour</button>
+        </div>
+      </header>
+
+      <!-- TABLEAU DE BORD -->
+      <section id="view-dashboard" class="view active">
+        <div class="kpi-grid">
+          <div class="kpi-card"><span>Chiffre d'affaires du jour</span><strong id="kpiTotalSales">0 DA</strong></div>
+          <div class="kpi-card"><span>Commandes du jour</span><strong id="kpiOrderCount">0</strong></div>
+          <div class="kpi-card"><span>Ventes comptoir</span><strong id="kpiWalkIn">0 DA</strong></div>
+          <div class="kpi-card"><span>Ventes livraison</span><strong id="kpiDelivery">0 DA</strong></div>
+          <div class="kpi-card"><span>Ventes restaurants</span><strong id="kpiRestaurant">0 DA</strong></div>
+          <div class="kpi-card"><span>Dépenses du jour</span><strong id="kpiExpenses">0 DA</strong></div>
+          <div class="kpi-card warning"><span>Créances restaurants</span><strong id="kpiOutstanding">0 DA</strong></div>
+          <div class="kpi-card"><span>Produits en stock</span><strong id="kpiStockCount">0</strong></div>
+        </div>
+
+        <div class="quick-grid">
+          <button class="quick-tile" onclick="App.navigate('pos')">Nouvelle vente</button>
+          <button class="quick-tile" onclick="App.navigate('stock')">Stock du jour</button>
+          <button class="quick-tile" onclick="App.navigate('deliveries')">Commandes livraison</button>
+          <button class="quick-tile" onclick="App.navigate('restaurants')">Restaurants</button>
+          <button class="quick-tile" onclick="App.navigate('history')">Historique</button>
+          <button class="quick-tile" onclick="App.navigate('expenses')">Dépenses</button>
+          <button class="quick-tile" onclick="App.navigate('reports')">Rapports</button>
+          <button class="quick-tile highlight" onclick="App.navigate('story')">Story Instagram</button>
+        </div>
+
+        <div class="panel">
+          <h3>Aperçu du stock du jour</h3>
+          <div id="dashboardStockTable" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- NOUVELLE VENTE (POS) -->
+      <section id="view-pos" class="view">
+        <div class="pos-layout">
+          <div class="pos-products">
+            <div class="panel-header">
+              <h3>Produits disponibles</h3>
+              <input type="date" id="posStockDate" class="input-sm" />
+            </div>
+            <div id="posProductGrid" class="product-grid"></div>
+          </div>
+
+          <div class="pos-cart panel">
+            <h3>Commande en cours</h3>
+            <div class="form-row">
+              <label>Type de client</label>
+              <div class="segmented" id="saleTypeGroup">
+                <button type="button" class="seg active" data-type="walkin">Comptoir</button>
+                <button type="button" class="seg" data-type="delivery">Livraison</button>
+                <button type="button" class="seg" data-type="restaurant">Restaurant</button>
+              </div>
+            </div>
+
+            <!-- Options Livraison -->
+            <div id="deliveryFields" class="conditional-box hidden">
+              <input type="text" id="delName" placeholder="Nom du client *" />
+              <input type="tel" id="delPhone" placeholder="Téléphone *" />
+              <select id="delCommune"></select>
+              <input type="text" id="delAddress" placeholder="Adresse complète à Alger *" />
+              <input type="text" id="delNotes" placeholder="Instructions supplémentaires" />
+            </div>
+
+            <!-- Options Restaurant -->
+            <div id="restaurantFields" class="conditional-box hidden">
+              <select id="posRestaurantSelect"></select>
+              <div class="form-row">
+                <label>Montant encaissé maintenant (DA)</label>
+                <input type="number" id="resPaidNow" min="0" step="50" value="0" />
+              </div>
+            </div>
+
+            <div id="cartItems" class="cart-list"></div>
+
+            <div class="cart-totals">
+              <div class="row"><span>Sous-total</span><strong id="cartSubtotal">0 DA</strong></div>
+              <div class="row">
+                <span>Remise (DA)</span>
+                <input type="number" id="cartDiscount" min="0" value="0" class="input-xs" />
+              </div>
+              <div class="row" id="cartDeliveryRow"><span>Frais de livraison</span><strong id="cartDeliveryFee">0 DA</strong></div>
+              <div class="row grand"><span>Total à payer</span><strong id="cartTotal">0 DA</strong></div>
+            </div>
+
+            <div class="form-row">
+              <label>Statut de paiement</label>
+              <select id="posPaymentStatus">
+                <option value="Payé">Payé</option>
+                <option value="Partiel">Partiel</option>
+                <option value="Non payé">Non payé / À crédit</option>
+                <option value="À la livraison">À la livraison</option>
+              </select>
+            </div>
+
+            <div class="btn-row">
+              <button class="btn danger" onclick="App.clearCart()">Vider</button>
+              <button class="btn primary lg" id="completeSaleBtn" onclick="App.completeSale()">Valider la vente</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STOCK DU JOUR -->
+      <section id="view-stock" class="view">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="inline-group">
+              <label>Date :</label>
+              <input type="date" id="stockDate" />
+              <button class="btn" onclick="App.copyYesterdayStock()">Copier la veille</button>
+            </div>
+            <button class="btn primary" onclick="App.resetProductForm()">+ Nouveau produit</button>
+          </div>
+
+          <form id="productForm" class="form-grid" onsubmit="App.saveProduct(event)">
+            <input type="hidden" id="prodId" />
+            <input type="text" id="prodName" placeholder="Nom du poisson (ex: Dorade) *" required />
+            <input type="number" id="prodQty" placeholder="Quantité disponible *" step="0.01" min="0" required />
+            <select id="prodUnit">
+              <option value="kg">kg</option>
+              <option value="pièce">pièce</option>
+            </select>
+            <input type="number" id="prodPrice" placeholder="Prix de vente (DA) *" min="0" step="10" required />
+            <input type="number" id="prodCost" placeholder="Prix d'achat (DA, optionnel)" min="0" step="10" />
+            <input type="text" id="prodCategory" placeholder="Catégorie (optionnel)" />
+            <input type="text" id="prodNotes" placeholder="Notes (optionnel)" />
+            <button type="submit" class="btn primary">Enregistrer</button>
+          </form>
+
+          <div id="stockTableWrap" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- LIVRAISONS -->
+      <section id="view-deliveries" class="view">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Commandes de livraison (Alger uniquement)</h3>
+            <select id="deliveryStatusFilter" onchange="App.renderDeliveries()">
+              <option value="ALL">Tous les statuts</option>
+              <option value="En attente">En attente</option>
+              <option value="Confirmée">Confirmée</option>
+              <option value="En livraison">En livraison</option>
+              <option value="Livrée">Livrée</option>
+              <option value="Annulée">Annulée</option>
+            </select>
+          </div>
+          <div id="deliveriesTableWrap" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- RESTAURANTS -->
+      <section id="view-restaurants" class="view">
+        <div class="panel">
+          <h3>Ajouter / modifier un restaurant</h3>
+          <form id="restaurantForm" class="form-grid" onsubmit="App.saveRestaurant(event)">
+            <input type="hidden" id="resId" />
+            <input type="text" id="resName" placeholder="Nom du restaurant *" required />
+            <input type="text" id="resContact" placeholder="Contact" />
+            <input type="tel" id="resPhone" placeholder="Téléphone *" required />
+            <input type="text" id="resAddress" placeholder="Adresse" />
+            <input type="text" id="resNotes" placeholder="Notes / tarifs spéciaux" />
+            <button type="submit" class="btn primary">Enregistrer</button>
+          </form>
+        </div>
+        <div class="panel">
+          <h3>Comptes restaurants & soldes</h3>
+          <div id="restaurantsTableWrap" class="table-wrap"></div>
+        </div>
+        <div id="restaurantAccountPanel" class="panel hidden"></div>
+      </section>
+
+      <!-- HISTORIQUE -->
+      <section id="view-history" class="view">
+        <div class="panel">
+          <div class="filter-bar">
+            <input type="date" id="histDate" onchange="App.renderHistory()" />
+            <select id="histType" onchange="App.renderHistory()">
+              <option value="">Tous types</option>
+              <option value="walkin">Comptoir</option>
+              <option value="delivery">Livraison</option>
+              <option value="restaurant">Restaurant</option>
+            </select>
+            <select id="histPayment" onchange="App.renderHistory()">
+              <option value="">Tous paiements</option>
+              <option value="Payé">Payé</option>
+              <option value="Partiel">Partiel</option>
+              <option value="Non payé">Non payé</option>
+              <option value="À la livraison">À la livraison</option>
+            </select>
+            <input type="text" id="histSearch" placeholder="Rechercher n° / client / produit..." oninput="App.renderHistory()" />
+            <button class="btn" onclick="App.exportSalesCSV()">Export CSV</button>
+          </div>
+          <div id="historyTableWrap" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- DÉPENSES -->
+      <section id="view-expenses" class="view">
+        <div class="panel">
+          <h3>Enregistrer une dépense</h3>
+          <form id="expenseForm" class="form-grid" onsubmit="App.saveExpense(event)">
+            <input type="text" id="expDesc" placeholder="Description *" required />
+            <input type="number" id="expAmount" placeholder="Montant (DA) *" min="1" required />
+            <input type="date" id="expDate" required />
+            <select id="expCat">
+              <option value="Achats poisson">Achats poisson</option>
+              <option value="Transport">Transport</option>
+              <option value="Livraison">Livraison</option>
+              <option value="Emballage">Emballage</option>
+              <option value="Autre">Autre</option>
+            </select>
+            <input type="text" id="expNotes" placeholder="Notes (optionnel)" />
+            <button type="submit" class="btn primary">Ajouter</button>
+          </form>
+        </div>
+        <div class="panel">
+          <h3>Liste des dépenses</h3>
+          <div id="expensesTableWrap" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- RAPPORTS JOURNALIERS -->
+      <section id="view-reports" class="view">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="inline-group">
+              <label>Du :</label><input type="date" id="repFrom" />
+              <label>Au :</label><input type="date" id="repTo" />
+              <button class="btn primary" onclick="App.renderReports()">Générer</button>
+            </div>
+            <div class="btn-row">
+              <button class="btn" onclick="App.printReport()">Rapport PDF / Imprimer</button>
+              <button class="btn" onclick="App.exportReportCSV()">CSV Rapport</button>
+              <button class="btn" onclick="App.exportStockCSV()">CSV Stock</button>
+              <button class="btn" onclick="App.exportRestaurantsCSV()">CSV Restaurants</button>
+            </div>
+          </div>
+          <div id="reportContent"></div>
+        </div>
+      </section>
+
+      <!-- STORY INSTAGRAM -->
+      <section id="view-story" class="view">
+        <div class="story-layout">
+          <div class="panel">
+            <h3>Créer une Story Instagram (1080 × 1920)</h3>
+            <div class="form-row">
+              <label>Titre principal</label>
+              <input type="text" id="storyHeadline" value="POISSON FRAIS DU JOUR" />
+            </div>
+            <div class="form-row">
+              <label>Sous-titre</label>
+              <input type="text" id="storySubline" value="Nos arrivages du jour !" />
+            </div>
+            <div class="form-row">
+              <label>Modèle</label>
+              <select id="storyTemplate" onchange="App.generateStory()">
+                <option value="navy">Marine Élégant (Classique)</option>
+                <option value="midnight">Noir & Or (Premium)</option>
+                <option value="minimal">Blanc & Marine (Épuré)</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>Sélectionner les produits du jour à afficher</label>
+              <div id="storyProductList" class="checklist"></div>
+            </div>
+            <div class="btn-row wrap">
+              <button class="btn primary" onclick="App.generateStory()">Générer l'aperçu</button>
+              <button class="btn" onclick="App.downloadStory('png')">Télécharger PNG</button>
+              <button class="btn" onclick="App.downloadStory('jpeg')">Télécharger JPEG</button>
+              <button class="btn accent-btn" onclick="App.shareStory()">Partager (Android)</button>
+            </div>
+          </div>
+          <div class="panel story-preview-wrap">
+            <canvas id="storyCanvas" width="1080" height="1920"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- PARAMÈTRES & SAUVEGARDE -->
+      <section id="view-settings" class="view">
+        <div class="panel">
+          <h3>Informations du magasin</h3>
+          <form class="form-grid" onsubmit="App.saveStoreSettings(event)">
+            <input type="text" id="setPhone" placeholder="Téléphone (ex: 0553105870)" />
+            <input type="number" id="setLowStock" placeholder="Seuil d'alerte stock faible (kg)" min="0.5" step="0.5" />
+            <button type="submit" class="btn primary">Enregistrer</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <h3>Zones de livraison (Alger uniquement)</h3>
+          <form class="form-grid" onsubmit="App.addCommune(event)">
+            <input type="text" id="newCommuneName" placeholder="Nom de la commune" required />
+            <input type="number" id="newCommuneFee" placeholder="Frais de livraison (DA)" min="0" step="50" required />
+            <button type="submit" class="btn primary">Ajouter la commune</button>
+          </form>
+          <div id="communesTableWrap" class="table-wrap"></div>
+        </div>
+
+        <div class="panel">
+          <h3>Sauvegarde & Restauration (JSON)</h3>
+          <div class="btn-row wrap">
+            <button class="btn primary" onclick="App.backupJSON()">Télécharger la sauvegarde JSON</button>
+            <label class="btn file-btn">
+              Restaurer un fichier JSON
+              <input type="file" accept="application/json" onchange="App.restoreJSON(event)" hidden />
+            </label>
+          </div>
+          <p class="muted" style="margin-top:8px;">Toutes les données sont enregistrées automatiquement en local sur cette tablette via IndexedDB.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Zone dédiée à l'impression (Reçu 80mm / A4 / Rapport PDF) -->
+  <div id="printArea" class="print-only"></div>
+
+  <!-- Modale détails / paiement -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modalTitle">Détails</h3>
+        <button class="btn" onclick="App.closeModal()">Fermer</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="./db.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
