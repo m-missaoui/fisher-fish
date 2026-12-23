@@ -1,26 +1,21 @@
 const DB_NAME = 'FisherFishDB';
-const DB_VERSION = 1;
+const DB_VERSION = 2; // Séparé de APP_VERSION
 
-const DEFAULT_COMMUNES = [
-  { name: 'Alger Centre', fee: 400 },
-  { name: 'Hydra', fee: 500 },
-  { name: 'El Biar', fee: 500 },
-  { name: 'Ben Aknoun', fee: 500 },
-  { name: 'Kouba', fee: 400 },
-  { name: 'Bir Mourad Raïs', fee: 450 },
-  { name: 'Draria', fee: 500 },
-  { name: 'Dély Ibrahim', fee: 500 },
-  { name: 'Chéraga', fee: 550 },
-  { name: 'Bab El Oued', fee: 450 },
-  { name: 'Hussein Dey', fee: 450 },
-  { name: 'El Mouradia', fee: 450 },
-  { name: 'Birkhadem', fee: 500 },
-  { name: 'Saoula', fee: 550 },
-  { name: 'Aïn Benian', fee: 600 },
-  { name: 'Zéralda', fee: 700 },
-  { name: 'Bab Ezzouar', fee: 600 },
-  { name: 'Dar El Beïda', fee: 650 }
-];
+// Liste officielle des 57 communes de la Wilaya d'Alger
+const ALGIERS_57_COMMUNES = [
+  "Alger-Centre", "Sidi M'Hamed", "El Madania", "Mohamed Belouizdad", "Bab El Oued",
+  "Bologhine", "Casbah", "Oued Koriche", "Bir Mourad Raïs", "El Biar",
+  "Bouzaréah", "Birkhadem", "El Harrach", "Baraki", "Oued Smar",
+  "Bourouba", "Hussein Dey", "Kouba", "Bach Djerrah", "Dar El Beïda",
+  "Bab Ezzouar", "Ben Aknoun", "Dely Ibrahim", "Hammamet", "Raïs Hamidou",
+  "Djasr Kasentina", "El Mouradia", "Hydra", "Mohammadia", "Bordj El Kiffan",
+  "El Magharia", "Béni Messous", "Les Eucalyptus", "Birtouta", "Tessala El Merdja",
+  "Ouled Chebel", "Sidi Moussa", "Aïn Taya", "Bordj El Bahri", "El Marsa",
+  "Heraoua", "Rouiba", "Réghaïa", "Aïn Benian", "Staouéli",
+  "Zéralda", "Mahelma", "Rahmania", "Souidania", "Chéraga",
+  "Ouled Fayet", "El Achour", "Draria", "Douéra", "Baba Hacène",
+  "Khraïssia", "Saoula"
+].map((name) => ({ name, fee: 400, enabled: true, notes: '' }));
 
 const DB = {
   db: null,
@@ -29,8 +24,13 @@ const DB = {
     if (this.db) return this.db;
     return new Promise((resolve, reject) => {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
+
       req.onupgradeneeded = (e) => {
         const db = e.target.result;
+        const tx = e.target.transaction;
+        const oldVersion = e.oldVersion;
+
+        // V1 stores (conservés intégralement)
         if (!db.objectStoreNames.contains('products')) {
           const s = db.createObjectStore('products', { keyPath: 'id' });
           s.createIndex('date', 'date', { unique: false });
@@ -58,10 +58,74 @@ const DB = {
         if (!db.objectStoreNames.contains('audit')) {
           db.createObjectStore('audit', { keyPath: 'id' });
         }
+
+        // V2 new stores (Catalogue permanent + Stock journalier + Ajustements)
+        if (!db.objectStoreNames.contains('catalog')) {
+          const s = db.createObjectStore('catalog', { keyPath: 'id' });
+          s.createIndex('name', 'name', { unique: false });
+          s.createIndex('active', 'active', { unique: false });
+        }
+        if (!db.objectStoreNames.contains('daily_stock')) {
+          const s = db.createObjectStore('daily_stock', { keyPath: 'id' });
+          s.createIndex('date', 'date', { unique: false });
+          s.createIndex('productId', 'productId', { unique: false });
+        }
+
+        // Migration douce V1 -> V2 sans supprimer aucune donnée existante
+        if (oldVersion === 1 && db.objectStoreNames.contains('products')) {
+          const oldProdsReq = tx.objectStore('products').getAll();
+          oldProdsReq.onsuccess = () => {
+            const oldProds = oldProdsReq.result || [];
+            const catStore = tx.objectStore('catalog');
+            const stockStore = tx.objectStore('daily_stock');
+            const seenNames = new Map();
+
+            for (const p of oldProds) {
+              const key = (p.name || '').trim().toLowerCase();
+              if (!key) continue;
+              let catId = seenNames.get(key);
+              if (!catId) {
+                catId = 'cat_' + p.id;
+                seenNames.set(key, catId);
+                catStore.put({
+                  id: catId,
+                  name: p.name.trim(),
+                  category: p.category || 'Poisson',
+                  unit: p.unit || 'kg',
+                  defaultRetailPrice: Number(p.price) || 0,
+                  defaultRestaurantPrice: Number(p.price) || 0,
+                  defaultPurchasePrice: p.cost !== undefined && p.cost !== null ? Number(p.cost) : null,
+                  active: true
+                });
+              }
+              stockStore.put({
+                id: `${p.date}__${catId}`,
+                date: p.date,
+                productId: catId,
+                productName: p.name.trim(),
+                category: p.category || 'Poisson',
+                unit: p.unit || 'kg',
+                initialQty: Number(p.qty) || 0,
+                adjustedQty: 0,
+                soldQty: 0,
+                remainingQty: Number(p.qty) || 0,
+                retailPrice: Number(p.price) || 0,
+                restaurantPrice: Number(p.price) || 0,
+                purchasePrice: p.cost !== undefined && p.cost !== null ? Number(p.cost) : null
+              });
+            }
+          };
+        }
       };
+
       req.onsuccess = async (e) => {
         this.db = e.target.result;
         await this.ensureDefaults();
+        try {
+          if (navigator.storage && navigator.storage.persist) {
+            await navigator.storage.persist();
+          }
+        } catch (_) {}
         resolve(this.db);
       };
       req.onerror = () => reject(req.error);
@@ -69,20 +133,32 @@ const DB = {
   },
 
   async ensureDefaults() {
-    const communes = await this.get('settings', 'communes');
-    if (!communes) {
-      await this.put('settings', { key: 'communes', value: DEFAULT_COMMUNES });
+    // Merge les 57 communes en préservant les tarifs personnalisés déjà configurés
+    const existingCommunesRec = await this.get('settings', 'communes');
+    if (!existingCommunesRec || !Array.isArray(existingCommunesRec.value)) {
+      await this.put('settings', { key: 'communes', value: ALGIERS_57_COMMUNES });
+    } else {
+      const existingMap = new Map(existingCommunesRec.value.map((c) => [c.name.toLowerCase(), c]));
+      const merged = ALGIERS_57_COMMUNES.map((def) => {
+        const prev = existingMap.get(def.name.toLowerCase());
+        return prev
+          ? { name: def.name, fee: Number(prev.fee) || 400, enabled: prev.enabled !== false, notes: prev.notes || '' }
+          : def;
+      });
+      await this.put('settings', { key: 'communes', value: merged });
     }
+
     const store = await this.get('settings', 'storeInfo');
     if (!store) {
       await this.put('settings', {
         key: 'storeInfo',
         value: {
-          name: 'Fisher Fish',
+          name: 'FISHER FISH',
           tagline: 'Poissonnerie et traiteur',
           phone: '0553105870',
           city: 'Alger, Algérie',
           lowStockThreshold: 3,
+          defaultDeliveryFee: 400,
           lastBackup: null
         }
       });
@@ -139,7 +215,7 @@ const DB = {
 
   async nextOrderNumber() {
     const rec = (await this.get('settings', 'orderSeq')) || { key: 'orderSeq', value: 1 };
-    const num = rec.value;
+    const num = Number(rec.value) || 1;
     rec.value = num + 1;
     await this.put('settings', rec);
     const d = new Date();
@@ -157,8 +233,13 @@ const DB = {
   },
 
   async exportJSON() {
-    const stores = ['products', 'sales', 'restaurants', 'payments', 'expenses', 'settings', 'audit'];
-    const dump = { exportedAt: new Date().toISOString(), app: 'Fisher Fish POS', version: DB_VERSION, data: {} };
+    const stores = ['catalog', 'daily_stock', 'products', 'sales', 'restaurants', 'payments', 'expenses', 'settings', 'audit'];
+    const dump = {
+      app: 'FISHER FISH POS',
+      dbVersion: DB_VERSION,
+      exportedAt: new Date().toISOString(),
+      data: {}
+    };
     for (const s of stores) {
       dump.data[s] = await this.getAll(s);
     }
@@ -169,8 +250,10 @@ const DB = {
   },
 
   async importJSON(dump) {
-    if (!dump || !dump.data) throw new Error('Fichier de sauvegarde invalide.');
-    const stores = ['products', 'sales', 'restaurants', 'payments', 'expenses', 'settings', 'audit'];
+    if (!dump || !dump.data || typeof dump.data !== 'object') {
+      throw new Error('Structure de sauvegarde JSON invalide.');
+    }
+    const stores = ['catalog', 'daily_stock', 'products', 'sales', 'restaurants', 'payments', 'expenses', 'settings', 'audit'];
     for (const s of stores) {
       if (Array.isArray(dump.data[s])) {
         await this.clear(s);
